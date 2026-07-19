@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주사위 병력 배틀</title>
+<style>
+  :root{
+    --bg:#12181A;
+    --panel:#1B2427;
+    --gold:#C9A227;
+    --a-color:#3B7DD8;
+    --a-bg:#16233A;
+    --b-color:#D8543B;
+    --b-bg:#3A1E16;
+    --text:#EDEAE1;
+    --text-dim:#9AA0A3;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    display:flex;
+    justify-content:center;
+    padding:24px 16px 60px;
+  }
+  .wrap{width:100%;max-width:420px}
+  h1{
+    font-size:20px;
+    font-weight:600;
+    text-align:center;
+    margin:0 0 4px;
+    letter-spacing:0.5px;
+  }
+  .subtitle{
+    text-align:center;
+    color:var(--text-dim);
+    font-size:13px;
+    margin:0 0 24px;
+  }
+  .panel{
+    background:var(--panel);
+    border-radius:12px;
+    padding:18px;
+    margin-bottom:16px;
+    border:1px solid #2A3538;
+  }
+  .row{display:flex;gap:8px;margin-bottom:10px}
+  input[type=text]{
+    flex:1;
+    background:#0F1517;
+    border:1px solid #2A3538;
+    color:var(--text);
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:14px;
+  }
+  button{
+    background:var(--gold);
+    color:#1A1206;
+    border:none;
+    padding:10px 16px;
+    border-radius:8px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  button.secondary{
+    background:transparent;
+    color:var(--text);
+    border:1px solid #3A4548;
+  }
+  button:disabled{opacity:0.4;cursor:not-allowed}
+  .peer-id-box{
+    background:#0F1517;
+    border:1px dashed var(--gold);
+    border-radius:8px;
+    padding:10px 12px;
+    font-family:monospace;
+    font-size:14px;
+    text-align:center;
+    margin-bottom:10px;
+    word-break:break-all;
+  }
+  .status-line{
+    text-align:center;
+    font-size:13px;
+    color:var(--text-dim);
+    margin-bottom:6px;
+  }
+  #gameArea{display:none}
+  .turn-banner{
+    text-align:center;
+    font-size:15px;
+    font-weight:600;
+    margin-bottom:4px;
+  }
+  .phase-banner{
+    text-align:center;
+    font-size:12px;
+    color:var(--text-dim);
+    margin-bottom:16px;
+  }
+  .scoreboard{
+    display:flex;
+    justify-content:space-between;
+    margin-bottom:14px;
+    font-size:13px;
+  }
+  .score-a{color:var(--a-color)}
+  .score-b{color:var(--b-color)}
+  svg{display:block;margin:0 auto}
+  .territory-circle{
+    cursor:pointer;
+    stroke-width:2;
+  }
+  .territory-circle.owner-A{fill:var(--a-bg);stroke:var(--a-color)}
+  .territory-circle.owner-B{fill:var(--b-bg);stroke:var(--b-color)}
+  .territory-circle.selected{stroke:var(--gold);stroke-width:4}
+  .territory-circle.targetable{stroke-dasharray:4 3}
+  .territory-troops{
+    font-size:20px;
+    font-weight:700;
+    text-anchor:middle;
+    dominant-baseline:middle;
+    pointer-events:none;
+  }
+  .troops-A{fill:var(--a-color)}
+  .troops-B{fill:var(--b-color)}
+  .edge-line{stroke:#2A3538;stroke-width:2}
+  .actions{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+  .log{
+    margin-top:14px;
+    max-height:120px;
+    overflow-y:auto;
+    font-size:12px;
+    color:var(--text-dim);
+    background:#0F1517;
+    border-radius:8px;
+    padding:8px 10px;
+    line-height:1.6;
+  }
+  .log div:last-child{color:var(--text)}
+  .dice-result{
+    display:flex;
+    justify-content:center;
+    gap:6px;
+    margin:10px 0;
+    font-family:monospace;
+    font-size:14px;
+  }
+  .die{
+    background:#0F1517;
+    border-radius:4px;
+    padding:4px 8px;
+  }
+  .die.a{color:var(--a-color)}
+  .die.b{color:var(--b-color)}
+  .winner-banner{
+    text-align:center;
+    font-size:22px;
+    font-weight:700;
+    color:var(--gold);
+    margin:20px 0;
+  }
+  .hint{font-size:12px;color:var(--text-dim);text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>주사위 병력 배틀</h1>
+  <p class="subtitle">영토를 강화하고 주사위로 공격해 상대를 몰아내세요</p>
+
+  <div class="panel" id="lobby">
+    <div class="row">
+      <button id="hostBtn" style="flex:1">방 만들기</button>
+      <button id="joinBtn" class="secondary" style="flex:1">참가하기</button>
+    </div>
+    <div id="hostSection" style="display:none">
+      <div class="status-line">이 코드를 친구에게 보내주세요</div>
+      <div class="peer-id-box" id="myPeerId">연결 준비 중...</div>
+      <button id="copyIdBtn" class="secondary" style="width:100%">코드 복사</button>
+    </div>
+    <div id="joinSection" style="display:none">
+      <div class="row">
+        <input type="text" id="joinInput" placeholder="친구의 코드를 입력하세요">
+      </div>
+      <button id="connectBtn" style="width:100%">연결하기</button>
+    </div>
+    <div class="status-line" id="connStatus" style="margin-top:10px"></div>
+    <p class="hint">파일을 더블클릭해서 열면(file://) 연결이 안 될 수 있어요. GitHub Pages에 올리거나, 터미널에서 이 폴더 안에서 <code>python3 -m http.server</code> 실행 후 <code>http://localhost:8000</code>으로 접속해서 테스트해주세요.</p>
+  </div>
+
+  <div id="gameArea">
+    <div class="scoreboard">
+      <span class="score-a" id="scoreA">A 영토: 3</span>
+      <span class="score-b" id="scoreB">B 영토: 3</span>
+    </div>
+    <div class="turn-banner" id="turnBanner"></div>
+    <div class="phase-banner" id="phaseBanner"></div>
+
+    <svg id="board" viewBox="0 0 340 340" width="320" height="320"></svg>
+
+    <div id="diceResult" class="dice-result"></div>
+
+    <div class="actions" id="actions"></div>
+
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+const POS = {
+  0:[170,60], 1:[265,115], 2:[265,225],
+  3:[170,280], 4:[75,225], 5:[75,115]
+};
+const ADJ = {
+  0:[1,5], 1:[0,2], 2:[1,3],
+  3:[2,4], 4:[3,5], 5:[4,0]
+};
+
+let peer, conn, myRole, isHost = false;
+let state = null;
+let selectedSource = null;
+
+function initState(){
+  const t = [];
+  for(let i=0;i<6;i++){
+    t.push({id:i, owner: i<3 ? 'A':'B', troops: 3});
+  }
+  return {
+    territories: t,
+    turn: 'A',
+    phase: 'reinforce',
+    reinforcementsLeft: 2,
+    log: ['게임 시작. A부터 강화 단계입니다.'],
+    winner: null
+  };
+}
+
+function opponent(role){ return role==='A' ? 'B' : 'A'; }
+
+function myTurn(){ return state.turn === myRole; }
+
+function broadcastState(){
+  if(conn && conn.open){ conn.send(state); }
+}
+
+function addLog(msg){
+  state.log.push(msg);
+  if(state.log.length > 30) state.log.shift();
+}
+
+function ownedCount(role){
+  return state.territories.filter(t=>t.owner===role).length;
+}
+
+function checkWinner(){
+  if(ownedCount('A')===0) state.winner='B';
+  if(ownedCount('B')===0) state.winner='A';
+}
+
+function rollDice(n){
+  const arr=[];
+  for(let i=0;i<n;i++) arr.push(1+Math.floor(Math.random()*6));
+  return arr.sort((a,b)=>b-a);
+}
+
+function doAttack(sourceId, targetId){
+  const src = state.territories[sourceId];
+  const tgt = state.territories[targetId];
+  const atkDiceCount = Math.min(src.troops-1, 3);
+  const defDiceCount = Math.min(tgt.troops, 2);
+  const atkDice = rollDice(atkDiceCount);
+  const defDice = rollDice(defDiceCount);
+  let atkLoss=0, defLoss=0;
+  const pairs = Math.min(atkDice.length, defDice.length);
+  for(let i=0;i<pairs;i++){
+    if(atkDice[i] > defDice[i]) defLoss++;
+    else atkLoss++;
+  }
+  src.troops -= atkLoss;
+  tgt.troops -= defLoss;
+  addLog(`${src.owner}가 T${sourceId}→T${targetId} 공격: 주사위 [${atkDice.join(',')}] vs [${defDice.join(',')}] → 공격측 ${atkLoss} 손실, 수비측 ${defLoss} 손실`);
+
+  let captured = false;
+  if(tgt.troops <= 0){
+    const moving = Math.max(1, atkDiceCount - atkLoss);
+    tgt.owner = src.owner;
+    tgt.troops = Math.min(moving, src.troops-1) || 1;
+    src.troops -= tgt.troops;
+    if(src.troops < 1) src.troops = 1;
+    captured = true;
+    addLog(`T${targetId} 영토를 ${src.owner}가 점령했습니다.`);
+  }
+  checkWinner();
+  return {atkDice, defDice, atkLoss, defLoss, captured};
+}
+
+function reinforceTerritory(id){
+  if(!myTurn() || state.phase!=='reinforce') return;
+  const t = state.territories[id];
+  if(t.owner !== myRole) return;
+  t.troops += 1;
+  state.reinforcementsLeft -= 1;
+  addLog(`${myRole}가 T${id}에 병력 1을 배치했습니다.`);
+  if(state.reinforcementsLeft <= 0){
+    state.phase = 'attack';
+  }
+  render();
+  broadcastState();
+}
+
+function endTurn(){
+  if(!myTurn()) return;
+  state.turn = opponent(state.turn);
+  state.phase = 'reinforce';
+  state.reinforcementsLeft = 2;
+  selectedSource = null;
+  addLog(`${state.turn}의 턴입니다.`);
+  render();
+  broadcastState();
+}
+
+function selectSource(id){
+  if(!myTurn() || state.phase!=='attack') return;
+  const t = state.territories[id];
+  if(t.owner !== myRole || t.troops <= 1) return;
+  selectedSource = (selectedSource===id) ? null : id;
+  render();
+}
+
+function attemptAttack(targetId){
+  if(!myTurn() || state.phase!=='attack' || selectedSource===null) return;
+  const src = state.territories[selectedSource];
+  const tgt = state.territories[targetId];
+  if(tgt.owner === myRole) return;
+  if(!ADJ[selectedSource].includes(targetId)) return;
+  const result = doAttack(selectedSource, targetId);
+  selectedSource = null;
+  render(result);
+  broadcastState();
+}
+
+function renderBoard(diceResult){
+  const svg = document.getElementById('board');
+  let html = '';
+  const seen = new Set();
+  for(const idStr in ADJ){
+    const id = parseInt(idStr);
+    ADJ[id].forEach(nid=>{
+      const key = [id,nid].sort().join('-');
+      if(seen.has(key)) return;
+      seen.add(key);
+      const [x1,y1]=POS[id], [x2,y2]=POS[nid];
+      html += `<line class="edge-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    });
+  }
+  state.territories.forEach(t=>{
+    const [x,y]=POS[t.id];
+    let cls = 'territory-circle owner-'+t.owner;
+    if(selectedSource===t.id) cls+=' selected';
+    const canTarget = myTurn() && state.phase==='attack' && selectedSource!==null &&
+      t.owner!==myRole && ADJ[selectedSource].includes(t.id);
+    if(canTarget) cls+=' targetable';
+    html += `<circle class="${cls}" cx="${x}" cy="${y}" r="32" data-id="${t.id}"/>`;
+    html += `<text class="territory-troops troops-${t.owner}" x="${x}" y="${y}">${t.troops}</text>`;
+  });
+  svg.innerHTML = html;
+  svg.querySelectorAll('circle').forEach(c=>{
+    c.addEventListener('click', ()=>{
+      const id = parseInt(c.getAttribute('data-id'));
+      if(state.phase==='reinforce') reinforceTerritory(id);
+      else if(state.phase==='attack'){
+        const t = state.territories[id];
+        if(t.owner===myRole) selectSource(id);
+        else attemptAttack(id);
+      }
+    });
+  });
+
+  const diceEl = document.getElementById('diceResult');
+  if(diceResult){
+    diceEl.innerHTML =
+      '<div class="die a">공격 '+diceResult.atkDice.join(' ')+'</div>' +
+      '<div class="die b">수비 '+diceResult.defDice.join(' ')+'</div>';
+  } else {
+    diceEl.innerHTML = '';
+  }
+}
+
+function render(diceResult){
+  if(state.winner){
+    document.getElementById('turnBanner').textContent = '';
+    document.getElementById('phaseBanner').innerHTML =
+      `<div class="winner-banner">${state.winner} 승리!</div>`;
+    document.getElementById('actions').innerHTML = '';
+    renderBoard();
+    updateScore();
+    updateLog();
+    return;
+  }
+  document.getElementById('turnBanner').textContent =
+    myTurn() ? '당신의 턴입니다 ('+myRole+')' : (state.turn+'의 턴을 기다리는 중');
+  document.getElementById('phaseBanner').textContent =
+    state.phase==='reinforce'
+      ? `강화 단계 — 남은 배치 ${state.reinforcementsLeft} (내 영토를 클릭하세요)`
+      : '공격 단계 — 내 영토를 선택한 뒤 인접한 적 영토를 클릭하세요';
+
+  const actions = document.getElementById('actions');
+  actions.innerHTML = '';
+  if(myTurn() && state.phase==='attack'){
+    const btn = document.createElement('button');
+    btn.textContent = '턴 종료';
+    btn.onclick = endTurn;
+    actions.appendChild(btn);
+  }
+  renderBoard(diceResult);
+  updateScore();
+  updateLog();
+}
+
+function updateScore(){
+  document.getElementById('scoreA').textContent = 'A 영토: '+ownedCount('A');
+  document.getElementById('scoreB').textContent = 'B 영토: '+ownedCount('B');
+}
+
+function updateLog(){
+  const el = document.getElementById('log');
+  el.innerHTML = state.log.map(l=>`<div>${l}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function startGame(){
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('gameArea').style.display='block';
+  render();
+}
+
+function setupConnHandlers(c){
+  conn = c;
+  conn.on('open', ()=>{
+    document.getElementById('connStatus').textContent = '연결됨.';
+    if(isHost){
+      state = initState();
+      startGame();
+      broadcastState();
+    } else {
+      document.getElementById('lobby').style.display='none';
+      document.getElementById('gameArea').style.display='block';
+      document.getElementById('turnBanner').textContent = '상대의 게임 정보를 받는 중...';
+      document.getElementById('phaseBanner').textContent = '';
+      conn.send({__request:'state'});
+    }
+  });
+  conn.on('data', (data)=>{
+    if(data && data.__request==='state'){
+      if(isHost) broadcastState();
+      return;
+    }
+    state = data;
+    if(document.getElementById('gameArea').style.display==='none') startGame();
+    else render();
+  });
+  conn.on('close', ()=>{
+    document.getElementById('connStatus').textContent = '연결이 끊어졌습니다.';
+  });
+  conn.on('error', (err)=>{
+    document.getElementById('connStatus').textContent = '연결 오류: '+(err && err.message ? err.message : err);
+    console.error('conn error', err);
+  });
+}
+
+document.getElementById('hostBtn').onclick = ()=>{
+  isHost = true; myRole = 'A';
+  document.getElementById('hostSection').style.display='block';
+  document.getElementById('joinSection').style.display='none';
+  peer = new Peer();
+  peer.on('open', id=>{
+    document.getElementById('myPeerId').textContent = id;
+  });
+  peer.on('connection', c=>{
+    setupConnHandlers(c);
+  });
+  peer.on('error', err=>{
+    document.getElementById('myPeerId').textContent = '연결 오류가 발생했어요';
+    document.getElementById('connStatus').textContent = String(err && err.message ? err.message : err);
+    console.error('peer error', err);
+  });
+};
+
+document.getElementById('joinBtn').onclick = ()=>{
+  isHost = false; myRole = 'B';
+  document.getElementById('joinSection').style.display='block';
+  document.getElementById('hostSection').style.display='none';
+  peer = new Peer();
+  peer.on('error', err=>{
+    document.getElementById('connStatus').textContent = String(err && err.message ? err.message : err);
+    console.error('peer error', err);
+  });
+};
+
+document.getElementById('connectBtn').onclick = ()=>{
+  const targetId = document.getElementById('joinInput').value.trim();
+  if(!targetId) return;
+  document.getElementById('connStatus').textContent = '연결 중...';
+  const tryConnect = ()=>{
+    const c = peer.connect(targetId, {reliable:true});
+    c.on('error', err=>{
+      document.getElementById('connStatus').textContent = '연결 실패: '+(err && err.message ? err.message : err);
+      console.error('connect error', err);
+    });
+    setupConnHandlers(c);
+  };
+  if(peer.open){
+    tryConnect();
+  } else {
+    peer.on('open', tryConnect);
+  }
+};
+
+document.getElementById('copyIdBtn').onclick = ()=>{
+  const id = document.getElementById('myPeerId').textContent;
+  navigator.clipboard.writeText(id).then(()=>{
+    document.getElementById('copyIdBtn').textContent = '복사됨!';
+    setTimeout(()=>{ document.getElementById('copyIdBtn').textContent = '코드 복사'; }, 1500);
+  });
+};
+</script>
+</body>
+</html>
